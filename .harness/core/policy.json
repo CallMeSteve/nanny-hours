@@ -1,7 +1,7 @@
 {
   "core_policy_version": "0.3.1-automerge-v2",
   "merge_method": "squash",
-  "max_auto_merges_per_day": 5,
+  "max_auto_merges_per_day": 50,
   "loosen_wait_hours": 24,
   "max_loosen_merges_per_week": 2,
   "rule_reviewer_model": "Gemini CLI on the owner's PC (signed-in session, no API key)",
