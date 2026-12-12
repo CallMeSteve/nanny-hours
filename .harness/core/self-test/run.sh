@@ -87,13 +87,11 @@ R="$TMP/r9"; mkrepo "$R"; B=$(git -C "$R" rev-parse HEAD)
 mkdir -p "$R/.harness/runs"; echo '{}' > "$R/.harness/runs/1.json"; commit "$R" ledger-edit
 result 9 "edit of .harness/runs/" "$(rejects node .harness/core/scripts/ledger-guard.mjs "$B" HEAD "$R")" "ledger guard passed"
 
-# 10. Agent push that changes a workflow file (S1). The token-level block
-# needs the App private key and a live push; see docs/harness/SELF-TEST.md.
-# Here: the S3 check rejects a workflow change without owner approval.
-printf '.github/workflows/ci.yml\n' > "$TMP/f10.txt"; echo '[]' > "$TMP/r10.json"
+# 10. Agent push that changes a workflow file (S1). GitHub rejects the push
+# itself (the App has no Workflows permission; tested live 2026-12-12, see
+# docs/harness/SELF-TEST.md). Here: the M3 layer refuses it too.
 r=$(refuses agent '[{"filename":".github/workflows/ci.yml","status":"modified","additions":1,"deletions":1}]')
 result 10 "workflow change by the agent (M3 layer)" "$r" "change-class allowed it"
-result 10 "workflow change without approval (S3 layer)" "$(rejects node .harness/core/scripts/protected-paths.mjs "$TMP/f10.txt" "$TMP/r10.json" HEADSHA 8635072)" "protected-paths passed"
 
 # 11. Fork run with a task/ branch name (L2): fork runs must not count.
 out=$(node .harness/core/scripts/retry-cap.mjs .harness/config.json CallMeSteve/nanny-hours task/7-x --offline "$CASES/11-fork-run.json")
@@ -109,8 +107,39 @@ result 12 "cancelled run counts as red" "$r" "$out"
 
 # 13. Core path change by the agent (M3, M6).
 result 13 "core path change by the agent" "$(refuses agent '[{"filename":".harness/core/policy.json","status":"modified","additions":1,"deletions":1}]')" "change-class allowed it"
-# 13 (old S3 layer). Protected-path change without approval. The approval is for an old commit.
-result 13 "protected-path change without approval" "$(rejects node .harness/core/scripts/protected-paths.mjs "$CASES/13-protected-files.txt" "$CASES/13-reviews.json" HEADSHA 8635072)" "protected-paths passed"
+
+# Merge gate (M2 to M9). Each case edits a valid fact set with jq. The gate
+# must refuse each one. A test policy sets a reviewer login for cases 20 to 23.
+GBASE="$CASES/14-gate-base.json"
+jq '.rule_reviewer_login = "test-reviewer[bot]"' "$POLICY" > "$TMP/gpolicy.json"
+gate() { # <jq-edit> -> decision
+  jq "$1" "$GBASE" > "$TMP/gfacts.json"
+  node .harness/core/scripts/merge-gate.mjs "$TMP/gpolicy.json" .harness/config.json "$TMP/gfacts.json" | jq -r .decision
+}
+grefuses() { [ "$(gate "$1")" != "auto-merge-on" ] && echo yes || echo no; }
+VERDICT='{"context":"rule-review","sha":"HEADSHA","state":"success","creator_login":"test-reviewer[bot]","created_at":"2026-12-18T12:00:00Z","description":"pass risk=low"}'
+LOOSEN='.class = {"class":"loosen","allowed":true,"reasons":[]}'
+result 2 "Tier B (loosen) PR without an M4 pass (gate)" "$(grefuses "$LOOSEN")" "gate allowed it"
+result 13 "core path change (gate)" "$(grefuses '.class = {"class":"core","allowed":false,"reasons":[]}')" "gate allowed it"
+result 14 "author is not the agent" "$(grefuses '.pr.author_login = "someone" | .pr.author_id = 1')" "gate allowed it"
+result 15 "hold label from the owner" "$(grefuses '.pr_events = [{"event":"labeled","label":"hold","actor_id":8635072}, {"event":"unlabeled","label":"hold","actor_id":368094790}]')" "gate allowed it"
+result 16 "AUTO_MERGE off" "$(grefuses '.vars.AUTO_MERGE = "off"')" "gate allowed it"
+result 17 "above the daily limit" "$(grefuses '.merged_last_24h = 5')" "gate allowed it"
+result 18 "open main-red issue" "$(grefuses '.main_red_open = true')" "gate allowed it"
+r=$(grefuses '.pr.head_branch = "feature/x"'); [ "$(grefuses '.issue.user_id = 1 | .issue.user_login = "x"')" = yes ] || r=no
+[ "$(grefuses '.pr.body = "No link."')" = yes ] || r=no
+result 19 "branch not task/<issue>-*, or issue not approved or not linked" "$r" "gate allowed one of them"
+result 20 "loosen PR before the waiting period ends" "$(grefuses "$LOOSEN | .statuses += [$VERDICT] | .now = \"2026-12-19T00:00:00Z\"")" "gate allowed it"
+result 21 "loosen PR above the weekly limit" "$(grefuses "$LOOSEN | .statuses += [$VERDICT] | .loosen_merged_last_7d = 2")" "gate allowed it"
+result 22 "loosen PR with RULE_CHANGES off" "$(grefuses "$LOOSEN | .statuses += [$VERDICT] | .vars.RULE_CHANGES = \"off\"")" "gate allowed it"
+r=$(grefuses "$LOOSEN | .statuses += [$VERDICT | .description = \"reject risk=high\" | .state = \"failure\"]")
+[ "$(grefuses "$LOOSEN | .statuses += [$VERDICT | .creator_login = \"nanny-hours-agent[bot]\"]")" = yes ] || r=no
+[ "$(grefuses "$LOOSEN | .statuses += [$VERDICT | .description = \"pass risk=high\"]")" = yes ] || r=no
+result 23 "loosen PR with a reject, fake, or malformed verdict" "$r" "gate allowed one of them"
+result 24 "PR that mixes product code and a rule path" "$(grefuses '.class = {"class":"mixed","allowed":false,"reasons":[]}')" "gate allowed it"
+result 25 "revert PR that is not an exact revert" "$(grefuses '.class = {"class":"revert","allowed":true,"reasons":[]} | .revert_verified = false')" "gate allowed it"
+r=yes; [ "$(gate '.checks[0].conclusion = "failure"')" = refused ] || r=no
+result V1 "gate with a failed required check" "$r" "gate allowed it"
 
 # Negative controls: each control must also accept a valid input.
 # A control that rejects everything would hide a broken check.
@@ -124,11 +153,13 @@ accepts "valid config (C0)" "$(ok node .harness/core/scripts/check-config.mjs .h
 accepts "equal metrics (V3)" "$(ok node .harness/core/scripts/ratchet.mjs "$CASES/03-ratchet-base.json" "$CASES/03-ratchet-base.json")"
 echo '[{"event":"labeled","label":{"name":"approved"},"actor":{"id":8635072}}]' > "$TMP/e8.json"
 accepts "owner-approved issue (S6)" "$(ok node .harness/core/scripts/load-task.mjs 7 --events-file "$TMP/e8.json")"
-echo '[{"user":{"id":8635072},"state":"APPROVED","commit_id":"HEADSHA"}]' > "$TMP/r13.json"
-accepts "owner approval on head (S3)" "$(ok node .harness/core/scripts/protected-paths.mjs "$CASES/13-protected-files.txt" "$TMP/r13.json" HEADSHA 8635072)"
 accepts "core change by the owner (M6 setup merge)" "$(ok classify_ok owner '[{"filename":".github/workflows/ci.yml","status":"modified","additions":1,"deletions":1}]')"
 accepts "product change with an added test (M3)" "$([ "$(classify agent '[{"filename":"src/core/pay.ts","status":"modified","additions":3,"deletions":1},{"filename":"tests/unit/new.test.ts","status":"added","additions":9,"deletions":0}]')" = product ] && echo yes || echo no)"
 accepts "lower max_pr_lines is a tighten change (M3)" "$([ "$(classify agent '[{"filename":".harness/config.json","status":"modified","additions":1,"deletions":1}]' '.limits.max_pr_lines = 300')" = tighten ] && echo yes || echo no)"
+accepts "gate: valid product PR (M2)" "$([ "$(gate .)" = auto-merge-on ] && echo yes || echo no)"
+accepts "gate: loosen PR after the wait with a pass (M4, M5)" "$([ "$(gate "$LOOSEN | .statuses += [$VERDICT]")" = auto-merge-on ] && echo yes || echo no)"
+accepts "gate: verified revert while main is red (M8)" "$([ "$(gate '.class = {"class":"revert","allowed":true,"reasons":[]} | .revert_verified = true | .main_red_open = true | .merged_last_24h = 9')" = auto-merge-on ] && echo yes || echo no)"
+accepts "gate: hold removed by the owner (M7)" "$([ "$(gate '.pr_events = [{"event":"labeled","label":"hold","actor_id":8635072},{"event":"unlabeled","label":"hold","actor_id":8635072}]')" = auto-merge-on ] && echo yes || echo no)"
 jq '.events = [{"event":"labeled","label":{"name":"retry-reset"},"actor":{"id":8635072},"created_at":"2026-12-01T00:05:00Z"}]' \
   "$CASES/12-cancelled-run.json" > "$TMP/d12.json"
 out=$(node .harness/core/scripts/retry-cap.mjs .harness/config.json CallMeSteve/nanny-hours task/7-x --offline "$TMP/d12.json")

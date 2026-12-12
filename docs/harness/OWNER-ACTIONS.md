@@ -52,19 +52,21 @@ Step 1 is complete when the script exits with code 0.
   mounts only a clone of this repository and holds only the agent token.
 - Give a value for `max_run_minutes` (maximum minutes for one agent run).
 
-## D. Branch protection on `main` (rule S3)
+## D. Branch protection on `main` (rule S3, AM2 version: no approvals)
 
 Settings > Branches > Add branch protection rule > Branch name `main`:
 
 - Require a pull request before merging: on.
-  - Require approvals: 1.
-  - Dismiss stale pull request approvals when new commits are pushed: on.
-  - Require review from Code Owners: on.
+  - Require approvals: 0. Require review from Code Owners: off.
+    (No human approves PRs. The change-class check and the merge gate
+    decide which controls apply.)
 - Require status checks to pass before merging: on.
   - Require branches to be up to date before merging: on.
-  - Required checks: `protected-paths`, `privacy-scan`, `ci`, `pr-size`,
-    `test-integrity`, `ratchets`, `regression-proof`, `retry-cap`, `self-test`.
-    (A check appears in the list after it ran one time.)
+  - Required checks: `change-class`, `privacy-scan`, `ci`, `pr-size`,
+    `test-integrity`, `ratchets`, `regression-proof`, `retry-cap`, `self-test`,
+    and later `merge-gate` (source: GitHub Actions).
+    (A check appears in the list after it ran one time. Add `merge-gate`
+    only after the setup PR that creates it is merged.)
 - Do not allow bypassing the above settings (applies to admins): on.
 - Allow force pushes: off. Allow deletions: off.
 
@@ -84,3 +86,13 @@ Then add a branch protection rule for `harness-ledger`:
 
 - No action now. The task loader is part of the local runner. The agent
   loads no issue before the loader exists.
+
+## G. Automatic merge settings (rules M1, M7)
+
+- Settings > General > Pull Requests: "Allow auto-merge": on.
+- Settings > Actions > General: "Allow GitHub Actions to create and approve
+  pull requests": off.
+- Settings > Secrets and variables > Actions > Variables: `AUTO_MERGE`
+  (`on` or `off`) and `RULE_CHANGES` (`on` or `off`). These are the kill
+  switches. The agent cannot change them.
+- To stop one PR, apply the `hold` label.
