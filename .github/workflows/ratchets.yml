@@ -79,10 +79,16 @@ jobs:
           ISSUE="${BASH_REMATCH[1]}"
           gh api "repos/$REPO/pulls/$PR" --jq .body | grep -Eq "#$ISSUE([^0-9]|$)" \
             || { echo "::error::V4 FAIL: the PR body does not link issue #$ISSUE."; exit 1; }
+          # S6 (AM2): approved = opened by the owner, or labeled approved by the owner.
+          # A main-red issue from the nightly job is approved for revert branches only (M8).
+          opener=$(gh api "repos/$REPO/issues/$ISSUE" --jq '"\(.user.id) \(.user.login) \([.labels[].name] | join(","))"')
           by=$(gh api "repos/$REPO/issues/$ISSUE/events?per_page=100" --jq \
             '[.[] | select(.event == "labeled" and .label.name == "approved")] | last | .actor.id // empty')
-          [ "$by" = "$OWNER_ID" ] \
-            || { echo "::error::S6 FAIL: issue #$ISSUE has no approved label from the owner."; exit 1; }
+          read -r op_id op_login op_labels <<<"$opener"
+          if [ "$op_id" = "$OWNER_ID" ] || [ "$by" = "$OWNER_ID" ]; then :
+          elif [[ "$BRANCH" =~ -revert-[0-9a-f]{40}$ ]] && [ "$op_login" = "github-actions[bot]" ] && [[ ",$op_labels," == *",main-red,"* ]]; then :
+          else echo "::error::S6 FAIL: issue #$ISSUE is not approved (not opened or labeled approved by the owner)."; exit 1
+          fi
           labels=$(gh api "repos/$REPO/issues/$ISSUE" --jq '[.labels[].name] | join(",")')
           if [[ ",$labels," != *",bug,"* ]]; then
             echo "::notice::V4 PASS: issue #$ISSUE is approved and is not a bug."
