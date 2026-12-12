@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ok } from '../../src/lib/result';
+import { ok } from '../../src/lib/result.js';
 
 describe('ok', () => {
   it('wraps a value', () => {
