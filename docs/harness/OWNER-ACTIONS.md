@@ -4,13 +4,15 @@ Spec v0.3.1, Part 3 and Part 5 step 1. Only the owner can do these actions.
 After each action, run `.harness/scripts/verify-lockdown.sh` on your PC.
 Step 1 is complete when the script exits with code 0.
 
-## A. GitHub plan (blocks rule S3)
+## A. Repository visibility (rule S3)
 
-- Fact (checked 2026-12-12): GitHub rejects the rulesets API on this
-  repository with "Upgrade to GitHub Pro or make this repository public".
-- Effect: a private repository on GitHub Free has no branch protection.
-  Rule S3 cannot work. Spec rule 9 says: stop and tell the owner.
-- Action: upgrade the account to GitHub Pro, or select another option.
+- Fact (checked 2026-12-12): GitHub Free gives no branch protection on a
+  private repository.
+- Owner decision (2026-12-12): make the repository public.
+- Action: Settings > General > Danger Zone > Change visibility > Public.
+- Effect: anyone can read all code, all PRs, and all commit history.
+  Rule S5 (synthetic data only) is now critical. Do not name a person,
+  a place, a device, or a vendor account of the family in the repository.
 
 ## B. Agent identity (rule S1)
 

@@ -1,7 +1,7 @@
 {
   "harness_version": "0.3.1",
   "project_name": "Nanny Hours",
-  "repo_visibility": "private",
+  "repo_visibility": "public",
   "tech_stack": "TypeScript on Node.js 22; npm; Vitest; fast-check; ESLint; Prettier; Stryker; GitHub Actions. No cloud and no database yet.",
   "pure_logic_paths": ["src/core/"],
   "commands": {

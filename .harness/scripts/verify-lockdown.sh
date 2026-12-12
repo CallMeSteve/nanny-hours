@@ -12,7 +12,8 @@ pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; fails=$((fails + 1)); }
 
 repo=$(gh api "repos/$REPO") || { echo "FAIL: cannot read $REPO"; exit 1; }
-[ "$(jq -r .private <<<"$repo")" = "true" ] && pass "repository is private" || fail "repository is not private"
+want=$(jq -r .repo_visibility .harness/config.json)
+[ "$(jq -r .visibility <<<"$repo")" = "$want" ] && pass "repository visibility is $want" || fail "repository visibility is not $want (config)"
 
 if bp=$(gh api "repos/$REPO/branches/main/protection" 2>/dev/null); then
   pass "main has branch protection"
@@ -31,7 +32,7 @@ if bp=$(gh api "repos/$REPO/branches/main/protection" 2>/dev/null); then
   jq -e '.required_status_checks.contexts | index("privacy-scan")' <<<"$bp" >/dev/null \
     && pass "check privacy-scan is required" || fail "check privacy-scan is not required"
 else
-  fail "main has no branch protection (a private repository needs GitHub Pro or higher)"
+  fail "main has no branch protection (on GitHub Free, only a public repository has it)"
 fi
 
 gh api "repos/$REPO/contents/.github/CODEOWNERS?ref=main" >/dev/null 2>&1 \
