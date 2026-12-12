@@ -1,0 +1,65 @@
+# Rule S3: a PR that changes a judge file fails until the owner
+# approves the head commit.
+# pull_request_target runs this file from main, not from the PR branch.
+# This job checks out no PR code. It reads facts from the GitHub API only.
+name: protected-paths
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: protected-paths-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  protected-paths:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check protected paths and owner approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          OWNER_ID: "8635072"
+        run: |
+          set -euo pipefail
+          # Keep this list the same as .github/CODEOWNERS.
+          PROTECTED='^(\.github/|CODEOWNERS$|\.harness/|DECISIONS\.md$|scripts/|package\.json$|package-lock\.json$|tsconfig[^/]*\.json$|eslint\.config\.|\.prettierrc|\.prettierignore$|vitest\.config\.|stryker\.config\.|\.gitleaks\.toml$)'
+
+          files=""
+          page=1
+          while :; do
+            batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" \
+              --jq '.[] | .filename, (.previous_filename // empty)')
+            [ -z "$batch" ] && break
+            files="$files"$'\n'"$batch"
+            page=$((page + 1))
+          done
+
+          hits=$(printf '%s\n' "$files" | grep -E "$PROTECTED" | sort -u || true)
+          if [ -z "$hits" ]; then
+            echo "PASS: the PR changes no protected path."
+            exit 0
+          fi
+          echo "The PR changes these protected paths:"
+          printf '  %s\n' $hits
+
+          # The latest review by the owner must be APPROVED on the head commit.
+          state=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq \
+            "[.[] | select(.user.id == $OWNER_ID and .state != \"COMMENTED\")] | last | (.state // \"NONE\") + \" \" + (.commit_id // \"\")")
+          echo "Latest owner review: $state"
+          if [ "$state" = "APPROVED $HEAD_SHA" ]; then
+            echo "PASS: the owner approved the head commit $HEAD_SHA."
+            exit 0
+          fi
+          echo "FAIL: the owner (user ID $OWNER_ID) has not approved head commit $HEAD_SHA."
+          exit 1
