@@ -1,12 +1,12 @@
-# Judge files (spec v0.3.1, rule S3).
-# The owner must approve each change to these paths.
-# Keep this list the same as PROTECTED in .harness/core/scripts/protected-paths.mjs.
+# Judge files. Since the no-approval variant (AM2), CODEOWNERS is not a
+# merge control: branch protection does not require code-owner review.
+# The change-class check (rule M3, .harness/core/policy.json) decides
+# which controls apply to a change of these paths.
 
 /.github/                @CallMeSteve
 /CODEOWNERS              @CallMeSteve
 /.harness/               @CallMeSteve
 /DECISIONS.md            @CallMeSteve
-/.harness/core/scripts/                @CallMeSteve
 /package.json            @CallMeSteve
 /package-lock.json       @CallMeSteve
 /tsconfig*.json          @CallMeSteve

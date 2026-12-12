@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Rule V2: classify the test change of a PR.
-// Tier A (no human): the PR only adds test files or lines.
-// Tier B (owner approval): the PR deletes or changes lines in tests/,
+// Tier A (tighten): the PR only adds test files or lines.
+// Tier B (loosen, rule M3): the PR deletes or changes lines in tests/,
 // or changes or deletes a file in fixtures/.
 // Exit 0 = no test change or Tier A. Exit 3 = Tier B. Other = error.
-// Usage: node scripts/test-integrity.mjs <base-sha> <head-sha> [repo-dir]
+// Usage: node .harness/core/scripts/test-integrity.mjs <base-sha> <head-sha> [repo-dir]
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
@@ -37,10 +37,10 @@ const out = (s) => {
 };
 
 if (reasons.length === 0) {
-  out('V2: Tier A or no test change. No owner approval needed.');
+  out('V2: Tier A or no test change. Not a loosen change.');
   process.exit(0);
 }
-out('## V2: Tier B test change. The owner must approve the head commit.');
+out('## V2: Tier B test change. This PR is a loosen PR (M3).');
 for (const r of reasons) out(`- ${r}`);
 if (removed.length > 0) {
   out('\nRemoved or changed lines:\n```');
