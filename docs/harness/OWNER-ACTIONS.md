@@ -1,0 +1,65 @@
+# Build step 1: owner actions
+
+Spec v0.3.1, Part 3 and Part 5 step 1. Only the owner can do these actions.
+After each action, run `.harness/scripts/verify-lockdown.sh` on your PC.
+Step 1 is complete when the script exits with code 0.
+
+## A. Repository visibility (rule S3)
+
+- Fact (checked 2026-12-12): GitHub Free gives no branch protection on a
+  private repository.
+- Owner decision (2026-12-12): make the repository public.
+- Action: Settings > General > Danger Zone > Change visibility > Public.
+- Effect: anyone can read all code, all PRs, and all commit history.
+  Rule S5 (synthetic data only) is now critical. Do not name a person,
+  a place, a device, or a vendor account of the family in the repository.
+
+## B. Agent identity (rule S1)
+
+- Fact: the Claude cloud session pushes with your own account
+  (`CallMeSteve`). That account is an admin. Rule S1 forbids this.
+- Second effect: GitHub does not let a person approve a PR that the same
+  person opened. With code-owner review required, you cannot approve a PR
+  that Claude opens with your account.
+- Action: create a separate agent identity. Two options:
+  1. A GitHub App, installed on this repository only, with
+     `Contents: Read and write`, `Pull requests: Read and write`,
+     `Metadata: Read`. No other permission. (Recommended.)
+  2. A second GitHub account (a "machine user"), invited to this
+     repository with the Write role, not Admin.
+- Do not give the agent identity these permissions: Workflows, Actions,
+  Administration, Secrets, Variables, Checks, Commit statuses, Issues.
+- Write the agent login into `agent_github_login` in `.harness/config.json`.
+
+## C. Sandbox (rule S2)
+
+- The agent runs in a container or virtual machine with no access to your
+  home folder, SSH or GPG keys, cloud CLIs, or browser sessions.
+- A Claude cloud session already runs in an isolated container.
+- If the agent runs on your PC: use a container (for example Docker) that
+  mounts only a clone of this repository and holds only the agent token.
+- Give a value for `max_run_minutes` (maximum minutes for one agent run).
+
+## D. Branch protection on `main` (rule S3)
+
+Settings > Branches > Add branch protection rule > Branch name `main`:
+
+- Require a pull request before merging: on.
+  - Require approvals: 1.
+  - Dismiss stale pull request approvals when new commits are pushed: on.
+  - Require review from Code Owners: on.
+- Require status checks to pass before merging: on.
+  - Require branches to be up to date before merging: on.
+  - Required checks: `protected-paths`, `privacy-scan`.
+    (A check appears in the list after it ran one time.)
+- Do not allow bypassing the above settings (applies to admins): on.
+- Allow force pushes: off. Allow deletions: off.
+
+## E. Secrets (rule S4)
+
+- Keep zero repository-level Actions secrets. The script checks this.
+
+## F. Untrusted input gate (rule S6)
+
+- No action now. The task loader is part of the local runner. The agent
+  loads no issue before the loader exists.

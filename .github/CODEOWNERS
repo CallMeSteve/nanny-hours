@@ -1,0 +1,19 @@
+# Judge files (spec v0.3.1, rule S3).
+# The owner must approve each change to these paths.
+# Keep this list the same as PROTECTED in .github/workflows/protected-paths.yml
+# and in .harness/scripts/verify-lockdown.sh.
+
+/.github/                @CallMeSteve
+/CODEOWNERS              @CallMeSteve
+/.harness/               @CallMeSteve
+/DECISIONS.md            @CallMeSteve
+/scripts/                @CallMeSteve
+/package.json            @CallMeSteve
+/package-lock.json       @CallMeSteve
+/tsconfig*.json          @CallMeSteve
+/eslint.config.*         @CallMeSteve
+/.prettierrc*            @CallMeSteve
+/.prettierignore         @CallMeSteve
+/vitest.config.*         @CallMeSteve
+/stryker.config.*        @CallMeSteve
+/.gitleaks.toml          @CallMeSteve

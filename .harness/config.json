@@ -1,0 +1,23 @@
+{
+  "harness_version": "0.3.1",
+  "project_name": "Nanny Hours",
+  "repo_visibility": "public",
+  "tech_stack": "TypeScript on Node.js 22; npm; Vitest; fast-check; ESLint; Prettier; Stryker; GitHub Actions. No cloud and no database yet.",
+  "pure_logic_paths": ["src/core/"],
+  "commands": {
+    "format_check": "npm run format:check",
+    "lint": "npm run lint",
+    "typecheck": "npm run typecheck",
+    "test": "npm test",
+    "mutation_test": "npm run mutation"
+  },
+  "invariants_test_path": "tests/invariants/",
+  "limits": {
+    "max_pr_lines": 400,
+    "reviewer_line_trigger": 150,
+    "max_red_ci_runs": 3,
+    "max_run_minutes": null
+  },
+  "owner_github_user_id": "8635072",
+  "agent_github_login": ""
+}
