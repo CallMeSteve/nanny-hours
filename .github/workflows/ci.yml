@@ -1,0 +1,176 @@
+# Core CI judge (rules C0, V1, V6, Q1, Q2).
+# The harness scripts and the config come from main (directory judge/).
+# The PR code is in work/. The token is read-only. The job has no secrets.
+# Tests and mutation tests run in a container with no network (rule V5).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      flaky: ${{ steps.tests.outputs.flaky }}
+    env:
+      BASE: ${{ github.event.pull_request.base.sha || github.sha }}
+      HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out the PR code
+        uses: actions/checkout@v5
+        with:
+          path: work
+          ref: ${{ env.HEAD }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the judge files from main
+        uses: actions/checkout@v5
+        with:
+          path: judge
+          ref: ${{ env.BASE }}
+          sparse-checkout: |
+            scripts
+            .harness
+          persist-credentials: false
+
+      - name: Select the judge
+        run: |
+          set -euo pipefail
+          if [ -f judge/scripts/check-config.mjs ] && [ -f judge/.harness/config.json ]; then
+            echo "JUDGE=$GITHUB_WORKSPACE/judge" >> "$GITHUB_ENV"
+          else
+            # Bootstrap only: main has no harness scripts yet.
+            echo "::warning::Bootstrap: main has no harness scripts. This run uses the scripts of the PR."
+            echo "JUDGE=$GITHUB_WORKSPACE/work" >> "$GITHUB_ENV"
+          fi
+
+      - name: C0 config gate (main and PR)
+        run: |
+          node "$JUDGE/scripts/check-config.mjs" "$JUDGE/.harness/config.json"
+          node "$JUDGE/scripts/check-config.mjs" work/.harness/config.json
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install dependencies (no install scripts)
+        working-directory: work
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Read commands from the main config
+        run: |
+          set -euo pipefail
+          for k in format_check lint typecheck test mutation_test; do
+            v=$(jq -r ".commands.$k" "$JUDGE/.harness/config.json")
+            echo "CMD_${k^^}=$v" >> "$GITHUB_ENV"
+          done
+
+      - name: Format check
+        working-directory: work
+        run: $CMD_FORMAT_CHECK
+
+      - name: Lint (Q1, Q2, V3)
+        working-directory: work
+        run: $CMD_LINT
+
+      - name: Type check
+        working-directory: work
+        run: $CMD_TYPECHECK
+
+      - name: Tests, no network, one re-run on failure (V1, V5)
+        id: tests
+        run: |
+          set -uo pipefail
+          mkdir -p work/reports
+          t() {
+            docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+              -v "$PWD/work:/w" -w /w node:22-bookworm \
+              sh -c "$CMD_TEST -- --reporter=default --reporter=json --outputFile.json=reports/tests.json"
+          }
+          t; first=$?
+          if [ "$first" -ne 0 ]; then
+            echo "::warning::V5: the test job failed. CI runs it one more time on the same commit."
+            t; second=$?
+            if [ "$second" -eq 0 ]; then
+              echo "flaky=true" >> "$GITHUB_OUTPUT"
+              echo "::error::V5 FLAKY: the same commit failed, then passed. The owner decides on quarantine."
+              exit 1
+            fi
+            exit "$second"
+          fi
+          node "$JUDGE/scripts/test-count.mjs" work/reports/tests.json
+
+      - name: Mutation test, no network
+        run: |
+          docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+            -v "$PWD/work:/w" -w /w node:22-bookworm sh -c "$CMD_MUTATION_TEST"
+
+  pr-size:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: work
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          path: judge
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: |
+            scripts
+            .harness
+          persist-credentials: false
+      - name: V6 PR size
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          J=judge
+          if [ ! -f judge/scripts/pr-size.mjs ]; then
+            echo "::warning::Bootstrap: main has no harness scripts. This run uses the scripts of the PR."
+            J=work
+          fi
+          node "$J/scripts/pr-size.mjs" "$J/.harness/config.json" "$BASE" "$HEAD" work
+      - name: L1 a PR must not touch the ledger path
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          J=judge; [ -f judge/scripts/ledger-guard.mjs ] || J=work
+          node "$J/scripts/ledger-guard.mjs" "$BASE" "$HEAD" work
+
+  # V5: open a flake issue. This job runs no PR code. It writes only
+  # fixed text with the commit SHA and the run ID.
+  flake-report:
+    needs: ci
+    if: always() && needs.ci.outputs.flaky == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open a flake issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="Flaky test at commit ${SHA:0:7}" \
+            -f body="The test job failed, then passed, on commit $SHA. Run: $RUN_URL. Rule V5: only the owner quarantines a test." \
+            -f 'labels[]=flaky'

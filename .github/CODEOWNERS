@@ -1,7 +1,6 @@
 # Judge files (spec v0.3.1, rule S3).
 # The owner must approve each change to these paths.
-# Keep this list the same as PROTECTED in .github/workflows/protected-paths.yml
-# and in .harness/scripts/verify-lockdown.sh.
+# Keep this list the same as PROTECTED in scripts/protected-paths.mjs.
 
 /.github/                @CallMeSteve
 /CODEOWNERS              @CallMeSteve
@@ -17,3 +16,4 @@
 /vitest.config.*         @CallMeSteve
 /stryker.config.*        @CallMeSteve
 /.gitleaks.toml          @CallMeSteve
+/tests/setup.ts          @CallMeSteve

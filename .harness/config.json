@@ -16,8 +16,8 @@
     "max_pr_lines": 400,
     "reviewer_line_trigger": 150,
     "max_red_ci_runs": 3,
-    "max_run_minutes": null
+    "max_run_minutes": 30
   },
   "owner_github_user_id": "8635072",
-  "agent_github_login": ""
+  "agent_github_login": "nanny-hours-agent[bot]"
 }

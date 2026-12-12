@@ -29,8 +29,10 @@ if bp=$(gh api "repos/$REPO/branches/main/protection" 2>/dev/null); then
     && pass "branch delete is blocked" || fail "branch delete is allowed"
   jq -e '.required_status_checks.contexts | index("protected-paths")' <<<"$bp" >/dev/null \
     && pass "check protected-paths is required" || fail "check protected-paths is not required"
-  jq -e '.required_status_checks.contexts | index("privacy-scan")' <<<"$bp" >/dev/null \
-    && pass "check privacy-scan is required" || fail "check privacy-scan is not required"
+  for c in privacy-scan ci pr-size test-integrity ratchets regression-proof retry-cap self-test; do
+    jq -e --arg c "$c" '.required_status_checks.contexts | index($c)' <<<"$bp" >/dev/null \
+      && pass "check $c is required" || fail "check $c is not required"
+  done
 else
   fail "main has no branch protection (on GitHub Free, only a public repository has it)"
 fi
@@ -46,6 +48,25 @@ fi
 
 if [ -z "$AGENT" ]; then
   fail "agent_github_login is empty in .harness/config.json (rule S1)"
+elif [[ "$AGENT" == *"[bot]" ]]; then
+  slug="${AGENT%\[bot\]}"
+  if perms=$(gh api "apps/$slug" --jq '.permissions' 2>/dev/null); then
+    want='{"contents":"write","metadata":"read","pull_requests":"write"}'
+    [ "$(jq -cS . <<<"$perms")" = "$want" ] \
+      && pass "App $slug has only contents:write, pull_requests:write, metadata:read" \
+      || fail "App $slug permissions are $(jq -cS . <<<"$perms"); want $want (rule S1)"
+  else
+    fail "cannot read App $slug (run as the owner)"
+  fi
+  if ! all=$(gh api user/installations 2>/dev/null); then
+    fail "cannot read the App installations (run as the owner)"
+  elif ! inst=$(jq -er --arg s "$slug" '.installations[] | select(.app_slug == $s) | .id' <<<"$all"); then
+    fail "App $slug is not installed (needs the private key first)"
+  else
+    repos=$(gh api "user/installations/$inst/repositories" --jq '[.repositories[].full_name] | join(",")')
+    [ "$repos" = "$REPO" ] && pass "App $slug is installed on $REPO only" \
+      || fail "App $slug is installed on: $repos (want $REPO only)"
+  fi
 elif perm=$(gh api "repos/$REPO/collaborators/$AGENT/permission" --jq .permission 2>/dev/null); then
   case "$perm" in
     write) pass "agent $AGENT has write, not admin" ;;

@@ -1,0 +1,25 @@
+# Rule H1: harness self-test. It runs the planted violations against the
+# controls of the PR, so a change to a harness file cannot weaken a
+# control without a red check. It runs on each PR (it is fast).
+name: self-test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  self-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Planted violation suite
+        run: bash .harness/self-test/run.sh

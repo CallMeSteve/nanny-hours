@@ -1,0 +1,24 @@
+{
+  "description": "A report that ends before it starts.",
+  "input": {
+    "reports": [
+      {
+        "id": "rep-bad",
+        "start": 29500600,
+        "end": 29500500
+      }
+    ],
+    "signals": []
+  },
+  "expected": {
+    "confirmed": [],
+    "rejected": [
+      {
+        "kind": "report",
+        "id": "rep-bad",
+        "reason": "end-not-after-start"
+      }
+    ],
+    "confirmedMinutes": 0
+  }
+}

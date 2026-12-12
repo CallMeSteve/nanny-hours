@@ -31,6 +31,18 @@ Step 1 is complete when the script exits with code 0.
   Administration, Secrets, Variables, Checks, Commit statuses, Issues.
 - Write the agent login into `agent_github_login` in `.harness/config.json`.
 
+### B2. After the App exists (App ID 6177729, created 2026-12-12)
+
+1. App settings > Private keys > Generate a private key. Keep the `.pem`
+   file outside the repository. Do not send it to a chat.
+2. App settings > Install App > CallMeSteve > Only select repositories >
+   `nanny-hours`.
+3. Give the key to the agent sandbox only (for example, a file that only
+   the sandbox container mounts). The agent makes a short-life
+   installation token from it for each run.
+4. Run `.harness/scripts/verify-lockdown.sh`. It checks the App
+   permissions and that the App is installed on this repository only.
+
 ## C. Sandbox (rule S2)
 
 - The agent runs in a container or virtual machine with no access to your
@@ -50,10 +62,19 @@ Settings > Branches > Add branch protection rule > Branch name `main`:
   - Require review from Code Owners: on.
 - Require status checks to pass before merging: on.
   - Require branches to be up to date before merging: on.
-  - Required checks: `protected-paths`, `privacy-scan`.
+  - Required checks: `protected-paths`, `privacy-scan`, `ci`, `pr-size`,
+    `test-integrity`, `ratchets`, `regression-proof`, `retry-cap`, `self-test`.
     (A check appears in the list after it ran one time.)
 - Do not allow bypassing the above settings (applies to admins): on.
 - Allow force pushes: off. Allow deletions: off.
+
+## D2. Protection for the ledger branch (rule L1, decided in build step 4)
+
+The ledger job creates the branch `harness-ledger` after the first PR CI run.
+Then add a branch protection rule for `harness-ledger`:
+
+- Allow force pushes: off. Allow deletions: off.
+- Do not require a pull request or status checks on this branch.
 
 ## E. Secrets (rule S4)
 

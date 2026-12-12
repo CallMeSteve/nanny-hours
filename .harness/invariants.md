@@ -1,4 +1,4 @@
-# Key invariants (proposed, owner to confirm)
+# Key invariants (confirmed by the owner, 2026-12-12)
 
 Build step 3 turns each line into a property test in `tests/invariants/`.
 

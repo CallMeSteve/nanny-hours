@@ -9,3 +9,11 @@ The owner approves each line. One decision for each line.
 - 2026-12-11: One flat pay rate. The number of children and the place do not change it.
 - 2026-12-12: Repository is public, so that branch protection works on GitHub Free. The repository names no person, place, device, or vendor account of the family.
 - 2026-12-11: Fixtures, logs, and prompts to outside models hold synthetic data only.
+- 2026-12-12: The owner confirmed the key invariants in `.harness/invariants.md`.
+- 2026-12-12: max_run_minutes is 30. The owner can change it.
+- 2026-12-12: The agent identity is the GitHub App `nanny-hours-agent` (App ID 6177729), installed on this repository only.
+- 2026-12-12: The protected-paths check uses the `pull_request` trigger, because GitHub blocks `pull_request_target` on public repositories by default. The check reads only API facts, and the agent cannot change workflow files.
+- 2026-12-12: Rule V2 shows the changed and removed test lines in the job summary of the `test-integrity` check, not in a PR comment. A comment needs a write token in a job that reads PR content.
+- 2026-12-12: Tests and mutation tests run in a container with `--network none` (rule V5).
+- 2026-12-12: Rule L1 write protection: the `harness-ledger` branch gets branch protection that blocks force pushes and deletion. GitHub Free cannot limit who pushes to a branch of a personal repository. No control reads the ledger.
+- 2026-12-12: Rule L2 sets the commit status `retry-cap` on the PR head commit from a `workflow_run` job on main. The agent App has no Commit statuses permission, so it cannot set this status.
