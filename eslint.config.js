@@ -1,3 +1,4 @@
+// rehearsal
 // Lint rules for the harness (spec v0.3.1): Q1, Q2, V3.
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';

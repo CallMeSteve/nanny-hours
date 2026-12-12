@@ -1,3 +1,4 @@
+// Result type helpers.
 // Typed results. Code returns err(...) for an expected failure.
 // Rule Q2: a catch block must rethrow or return err(...).
 
