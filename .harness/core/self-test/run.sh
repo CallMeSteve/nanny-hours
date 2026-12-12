@@ -153,6 +153,8 @@ accepts "valid config (C0)" "$(ok node .harness/core/scripts/check-config.mjs .h
 accepts "equal metrics (V3)" "$(ok node .harness/core/scripts/ratchet.mjs "$CASES/03-ratchet-base.json" "$CASES/03-ratchet-base.json")"
 echo '[{"event":"labeled","label":{"name":"approved"},"actor":{"id":8635072}}]' > "$TMP/e8.json"
 accepts "owner-approved issue (S6)" "$(ok node .harness/core/scripts/load-task.mjs 7 --events-file "$TMP/e8.json")"
+echo '[]' > "$TMP/e8b.json"
+accepts "owner-opened issue (S6, AM2)" "$(ok node .harness/core/scripts/load-task.mjs 7 --events-file "$TMP/e8b.json" --opener-id "$OWNER_ID")"
 accepts "core change by the owner (M6 setup merge)" "$(ok classify_ok owner '[{"filename":".github/workflows/ci.yml","status":"modified","additions":1,"deletions":1}]')"
 accepts "product change with an added test (M3)" "$([ "$(classify agent '[{"filename":"src/core/pay.ts","status":"modified","additions":3,"deletions":1},{"filename":"tests/unit/new.test.ts","status":"added","additions":9,"deletions":0}]')" = product ] && echo yes || echo no)"
 accepts "lower max_pr_lines is a tighten change (M3)" "$([ "$(classify agent '[{"filename":".harness/config.json","status":"modified","additions":1,"deletions":1}]' '.limits.max_pr_lines = 300')" = tighten ] && echo yes || echo no)"
