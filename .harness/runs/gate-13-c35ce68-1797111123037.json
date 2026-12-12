@@ -1,0 +1,9 @@
+{
+  "pr_number": 13,
+  "head_sha": "c35ce68914cfd2d08f8edd2aac386267854bc8ac",
+  "change_class": "core",
+  "decision": "owner-setup",
+  "reason": "owner-pr",
+  "m4_verdict": null,
+  "timestamp": "2026-12-12T21:32:03.037Z"
+}
