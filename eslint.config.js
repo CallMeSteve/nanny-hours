@@ -107,6 +107,7 @@ export default tseslint.config(
     // V3: no skip or focus markers, and no empty test bodies.
     files: TESTS,
     rules: {
+      '@typescript-eslint/no-non-null-assertion': 'off',
       'no-restricted-syntax': [
         'error',
         typedCatch,

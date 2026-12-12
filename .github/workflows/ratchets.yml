@@ -1,0 +1,99 @@
+# Ratchets and regression proof (rules V3, V4, S6).
+# Judge scripts come from main (directory judge/). PR code is in work/.
+# These jobs hold read-only tokens and no secrets.
+name: ratchets
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+concurrency:
+  group: ratchets-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  BASE: ${{ github.event.pull_request.base.sha }}
+  HEAD: ${{ github.event.pull_request.head.sha }}
+  PR: ${{ github.event.pull_request.number }}
+  REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  ratchets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: work, ref: '${{ env.HEAD }}', persist-credentials: false }
+      - uses: actions/checkout@v5
+        with: { path: base, ref: '${{ env.BASE }}', persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: V3 measure main and the PR, then compare
+        run: |
+          set -euo pipefail
+          if [ ! -f base/scripts/metrics.mjs ] || [ ! -f base/package-lock.json ]; then
+            echo "::warning::Bootstrap: main has no ratchet baseline yet. V3 starts after this PR merges."
+            exit 0
+          fi
+          for d in base work; do
+            (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund)
+            docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+              -v "$PWD/$d:/w" -w /w node:22-bookworm sh -c \
+              "npx vitest run --coverage --reporter=json --outputFile.json=reports/tests.json && npx stryker run"
+            node base/scripts/metrics.mjs "$d" base/.harness/config.json > "$d.metrics.json"
+            echo "$d: $(cat "$d.metrics.json")"
+          done
+          node base/scripts/ratchet.mjs base.metrics.json work.metrics.json
+
+  regression-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: work, ref: '${{ env.HEAD }}', fetch-depth: 0, persist-credentials: false }
+      - uses: actions/checkout@v5
+        with: { path: base, ref: '${{ env.BASE }}', persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: V4 and S6 branch, issue, and regression test
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          OWNER_ID=$(jq -r .owner_github_user_id base/.harness/config.json 2>/dev/null || jq -r .owner_github_user_id work/.harness/config.json)
+          if [[ ! "$BRANCH" =~ ^task/([0-9]+)- ]]; then
+            if [ "$AUTHOR_ID" = "$OWNER_ID" ] && [ "$HEAD_REPO" = "$REPO" ]; then
+              echo "::notice::V4 PASS: owner PR (not a task branch)."
+              exit 0
+            fi
+            echo "::error::V4 FAIL: a PR must come from a task/<issue_id>-* branch."
+            exit 1
+          fi
+          ISSUE="${BASH_REMATCH[1]}"
+          gh api "repos/$REPO/pulls/$PR" --jq .body | grep -Eq "#$ISSUE([^0-9]|$)" \
+            || { echo "::error::V4 FAIL: the PR body does not link issue #$ISSUE."; exit 1; }
+          by=$(gh api "repos/$REPO/issues/$ISSUE/events?per_page=100" --jq \
+            '[.[] | select(.event == "labeled" and .label.name == "approved")] | last | .actor.id // empty')
+          [ "$by" = "$OWNER_ID" ] \
+            || { echo "::error::S6 FAIL: issue #$ISSUE has no approved label from the owner."; exit 1; }
+          labels=$(gh api "repos/$REPO/issues/$ISSUE" --jq '[.labels[].name] | join(",")')
+          if [[ ",$labels," != *",bug,"* ]]; then
+            echo "::notice::V4 PASS: issue #$ISSUE is approved and is not a bug."
+            exit 0
+          fi
+          mapfile -t tests < <(git -C work diff --name-only --diff-filter=AM "$BASE...$HEAD" -- 'tests/**/*.test.ts')
+          [ "${#tests[@]}" -gt 0 ] || { echo "::error::V4 FAIL: bug issue #$ISSUE needs an added test."; exit 1; }
+          for t in "${tests[@]}"; do mkdir -p "base/$(dirname "$t")"; cp "work/$t" "base/$t"; done
+          for d in base work; do (cd "$d" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null); done
+          run() { docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+            -v "$PWD/$1:/w" -w /w node:22-bookworm npx vitest run "${tests[@]}"; }
+          if run base; then echo "::error::V4 FAIL: the new test passes on the base commit."; exit 1; fi
+          run work || { echo "::error::V4 FAIL: the new test fails on the head commit."; exit 1; }
+          echo "::notice::V4 PASS: the new test fails on base and passes on head."

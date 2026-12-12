@@ -1,0 +1,44 @@
+{
+  "description": "A school pickup by car, then the evening at her home; a gap with no signal is not confirmed.",
+  "input": {
+    "reports": [
+      {
+        "id": "rep-2",
+        "start": 29500900,
+        "end": 29501200
+      }
+    ],
+    "signals": [
+      {
+        "id": "car-pickup",
+        "source": "car",
+        "start": 29500900,
+        "end": 29500960
+      },
+      {
+        "id": "manual-evening",
+        "source": "manual",
+        "start": 29501020,
+        "end": 29501200
+      }
+    ]
+  },
+  "expected": {
+    "confirmed": [
+      {
+        "reportId": "rep-2",
+        "start": 29500900,
+        "end": 29500960,
+        "signalIds": ["car-pickup"]
+      },
+      {
+        "reportId": "rep-2",
+        "start": 29501020,
+        "end": 29501200,
+        "signalIds": ["manual-evening"]
+      }
+    ],
+    "rejected": [],
+    "confirmedMinutes": 240
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "description": "A day at the family home; camera events cover the whole shift.",
+  "input": {
+    "reports": [
+      {
+        "id": "rep-1",
+        "start": 29500480,
+        "end": 29501020
+      }
+    ],
+    "signals": [
+      {
+        "id": "cam-arrive",
+        "source": "camera",
+        "start": 29500470,
+        "end": 29501030
+      }
+    ]
+  },
+  "expected": {
+    "confirmed": [
+      {
+        "reportId": "rep-1",
+        "start": 29500480,
+        "end": 29501020,
+        "signalIds": ["cam-arrive"]
+      }
+    ],
+    "rejected": [],
+    "confirmedMinutes": 540
+  }
+}

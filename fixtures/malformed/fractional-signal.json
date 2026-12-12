@@ -1,0 +1,31 @@
+{
+  "description": "A signal with a fractional minute.",
+  "input": {
+    "reports": [
+      {
+        "id": "rep-c",
+        "start": 29500000,
+        "end": 29500060
+      }
+    ],
+    "signals": [
+      {
+        "id": "cam-frac",
+        "source": "camera",
+        "start": 29500000.5,
+        "end": 29500060
+      }
+    ]
+  },
+  "expected": {
+    "confirmed": [],
+    "rejected": [
+      {
+        "kind": "signal",
+        "id": "cam-frac",
+        "reason": "not-whole-minutes"
+      }
+    ],
+    "confirmedMinutes": 0
+  }
+}

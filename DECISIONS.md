@@ -13,3 +13,5 @@ The owner approves each line. One decision for each line.
 - 2026-12-12: max_run_minutes is 30. The owner can change it.
 - 2026-12-12: The agent identity is the GitHub App `nanny-hours-agent` (App ID 6177729), installed on this repository only.
 - 2026-12-12: The protected-paths check uses the `pull_request` trigger, because GitHub blocks `pull_request_target` on public repositories by default. The check reads only API facts, and the agent cannot change workflow files.
+- 2026-12-12: Rule V2 shows the changed and removed test lines in the job summary of the `test-integrity` check, not in a PR comment. A comment needs a write token in a job that reads PR content.
+- 2026-12-12: Tests and mutation tests run in a container with `--network none` (rule V5).

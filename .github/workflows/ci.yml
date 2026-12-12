@@ -20,6 +20,8 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      flaky: ${{ steps.tests.outputs.flaky }}
     env:
       BASE: ${{ github.event.pull_request.base.sha || github.sha }}
       HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -86,13 +88,27 @@ jobs:
         working-directory: work
         run: $CMD_TYPECHECK
 
-      - name: Tests, no network (V1, V5)
+      - name: Tests, no network, one re-run on failure (V1, V5)
+        id: tests
         run: |
-          set -euo pipefail
+          set -uo pipefail
           mkdir -p work/reports
-          docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
-            -v "$PWD/work:/w" -w /w node:22-bookworm \
-            sh -c "$CMD_TEST -- --reporter=default --reporter=json --outputFile.json=reports/tests.json"
+          t() {
+            docker run --rm --network none -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+              -v "$PWD/work:/w" -w /w node:22-bookworm \
+              sh -c "$CMD_TEST -- --reporter=default --reporter=json --outputFile.json=reports/tests.json"
+          }
+          t; first=$?
+          if [ "$first" -ne 0 ]; then
+            echo "::warning::V5: the test job failed. CI runs it one more time on the same commit."
+            t; second=$?
+            if [ "$second" -eq 0 ]; then
+              echo "flaky=true" >> "$GITHUB_OUTPUT"
+              echo "::error::V5 FLAKY: the same commit failed, then passed. The owner decides on quarantine."
+              exit 1
+            fi
+            exit "$second"
+          fi
           node "$JUDGE/scripts/test-count.mjs" work/reports/tests.json
 
       - name: Mutation test, no network
@@ -131,3 +147,23 @@ jobs:
             J=work
           fi
           node "$J/scripts/pr-size.mjs" "$J/.harness/config.json" "$BASE" "$HEAD" work
+
+  # V5: open a flake issue. This job runs no PR code. It writes only
+  # fixed text with the commit SHA and the run ID.
+  flake-report:
+    needs: ci
+    if: always() && needs.ci.outputs.flaky == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open a flake issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="Flaky test at commit ${SHA:0:7}" \
+            -f body="The test job failed, then passed, on commit $SHA. Run: $RUN_URL. Rule V5: only the owner quarantines a test." \
+            -f 'labels[]=flaky'

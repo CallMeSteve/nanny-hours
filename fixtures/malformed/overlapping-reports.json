@@ -1,0 +1,43 @@
+{
+  "description": "Two reports that overlap.",
+  "input": {
+    "reports": [
+      {
+        "id": "rep-a",
+        "start": 29500000,
+        "end": 29500300
+      },
+      {
+        "id": "rep-b",
+        "start": 29500200,
+        "end": 29500400
+      }
+    ],
+    "signals": [
+      {
+        "id": "cam",
+        "source": "camera",
+        "start": 29500000,
+        "end": 29500400
+      }
+    ]
+  },
+  "expected": {
+    "confirmed": [
+      {
+        "reportId": "rep-a",
+        "start": 29500000,
+        "end": 29500300,
+        "signalIds": ["cam"]
+      }
+    ],
+    "rejected": [
+      {
+        "kind": "report",
+        "id": "rep-b",
+        "reason": "overlaps-earlier-report"
+      }
+    ],
+    "confirmedMinutes": 300
+  }
+}
