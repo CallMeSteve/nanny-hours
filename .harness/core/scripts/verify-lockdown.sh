@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build step 1 check (rules S1, S3, S4).
+# Lockdown check (rules S1, S3, S4, M1, M7; AM2 no-approval version).
 # Run it with the GitHub CLI signed in. Each FAIL line names one gap.
 # Exit code 0 = all checks pass. Exit code 1 = one or more checks fail.
 # Usage: .harness/core/scripts/verify-lockdown.sh [owner/repo] [agent-login]
@@ -19,17 +19,17 @@ if bp=$(gh api "repos/$REPO/branches/main/protection" 2>/dev/null); then
   pass "main has branch protection"
   [ "$(jq -r '.enforce_admins.enabled' <<<"$bp")" = "true" ] \
     && pass "protection applies to admins" || fail "protection does not apply to admins"
-  [ "$(jq -r '.required_pull_request_reviews.require_code_owner_reviews // false' <<<"$bp")" = "true" ] \
-    && pass "code-owner review is required" || fail "code-owner review is not required"
-  [ "$(jq -r '.required_pull_request_reviews.dismiss_stale_reviews // false' <<<"$bp")" = "true" ] \
-    && pass "a new push removes old approvals" || fail "a new push does not remove old approvals"
+  [ "$(jq -r '.required_pull_request_reviews != null' <<<"$bp")" = "true" ] \
+    && pass "a PR is required" || fail "a PR is not required"
+  [ "$(jq -r '.required_pull_request_reviews.required_approving_review_count // 0' <<<"$bp")" = "0" ] \
+    && pass "0 approvals are required (AM2)" || fail "approvals are required; AM2 needs 0"
+  [ "$(jq -r '.required_status_checks.strict' <<<"$bp")" = "true" ] \
+    && pass "branches must be up to date" || fail "branches need not be up to date"
   [ "$(jq -r '.allow_force_pushes.enabled' <<<"$bp")" = "false" ] \
     && pass "force push is blocked" || fail "force push is allowed"
   [ "$(jq -r '.allow_deletions.enabled' <<<"$bp")" = "false" ] \
     && pass "branch delete is blocked" || fail "branch delete is allowed"
-  jq -e '.required_status_checks.contexts | index("protected-paths")' <<<"$bp" >/dev/null \
-    && pass "check protected-paths is required" || fail "check protected-paths is not required"
-  for c in privacy-scan ci pr-size test-integrity ratchets regression-proof retry-cap self-test; do
+  for c in change-class merge-gate privacy-scan ci pr-size test-integrity ratchets regression-proof retry-cap self-test; do
     jq -e --arg c "$c" '.required_status_checks.contexts | index($c)' <<<"$bp" >/dev/null \
       && pass "check $c is required" || fail "check $c is not required"
   done
@@ -37,8 +37,17 @@ else
   fail "main has no branch protection (on GitHub Free, only a public repository has it)"
 fi
 
-gh api "repos/$REPO/contents/.github/CODEOWNERS?ref=main" >/dev/null 2>&1 \
-  && pass "CODEOWNERS is on main" || fail "CODEOWNERS is not on main"
+[ "$(jq -r .allow_auto_merge <<<"$repo")" = "true" ] \
+  && pass "auto-merge is allowed (M1)" || fail "auto-merge is not allowed (M1)"
+gh api "repos/$REPO/branches/harness-ledger/protection" >/dev/null 2>&1 \
+  && pass "harness-ledger has branch protection (L1)" || fail "harness-ledger has no branch protection (L1)"
+for v in AUTO_MERGE RULE_CHANGES; do
+  if val=$(gh api "repos/$REPO/actions/variables/$v" --jq .value 2>/dev/null); then
+    pass "kill switch $v exists (value: $val)"
+  else
+    fail "kill switch $v is missing or cannot be read (run as the owner, M7)"
+  fi
+done
 
 if n=$(gh api "repos/$REPO/actions/secrets" --jq .total_count 2>/dev/null); then
   [ "$n" = "0" ] && pass "no repository-level Actions secrets" || fail "$n repository-level Actions secrets exist (rule S4)"
