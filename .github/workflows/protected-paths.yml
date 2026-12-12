@@ -50,7 +50,7 @@ jobs:
 
           hits=$(printf '%s\n' "$files" | grep -E "$PROTECTED" | sort -u || true)
           if [ -z "$hits" ]; then
-            echo "PASS: the PR changes no protected path."
+            echo "::notice::PASS: the PR changes no protected path."
             exit 0
           fi
           echo "The PR changes these protected paths:"
@@ -61,8 +61,8 @@ jobs:
             "[.[] | select(.user.id == $OWNER_ID and .state != \"COMMENTED\")] | last | (.state // \"NONE\") + \" \" + (.commit_id // \"\")")
           echo "Latest owner review: $state"
           if [ "$state" = "APPROVED $HEAD_SHA" ]; then
-            echo "PASS: the owner approved the head commit $HEAD_SHA."
+            echo "::notice::PASS: the owner approved the head commit $HEAD_SHA."
             exit 0
           fi
-          echo "FAIL: the owner (user ID $OWNER_ID) has not approved head commit $HEAD_SHA."
+          echo "::error::FAIL: protected paths changed ($(echo $hits | tr '\n' ' ')) and the owner (user ID $OWNER_ID) has not approved head commit $HEAD_SHA."
           exit 1
