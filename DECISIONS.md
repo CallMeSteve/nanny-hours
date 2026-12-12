@@ -9,3 +9,6 @@ The owner approves each line. One decision for each line.
 - 2026-12-11: One flat pay rate. The number of children and the place do not change it.
 - 2026-12-12: Repository is public, so that branch protection works on GitHub Free. The repository names no person, place, device, or vendor account of the family.
 - 2026-12-11: Fixtures, logs, and prompts to outside models hold synthetic data only.
+- 2026-12-12: The owner confirmed the key invariants in `.harness/invariants.md`.
+- 2026-12-12: max_run_minutes is 30. The owner can change it.
+- 2026-12-12: The agent identity is the GitHub App `nanny-hours-agent` (App ID 6177729), installed on this repository only.
