@@ -1,11 +1,14 @@
 # Rule S3: a PR that changes a judge file fails until the owner
 # approves the head commit.
-# pull_request_target runs this file from main, not from the PR branch.
+# Trigger: pull_request. GitHub blocks pull_request_target on public
+# repositories by default (2026 policy), so this file runs from the PR
+# branch. The agent App has no Workflows permission (rule S1), so the
+# agent cannot change this file. CODEOWNERS protects it too.
 # This job checks out no PR code. It reads facts from the GitHub API only.
 name: protected-paths
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted, dismissed]

@@ -12,3 +12,4 @@ The owner approves each line. One decision for each line.
 - 2026-12-12: The owner confirmed the key invariants in `.harness/invariants.md`.
 - 2026-12-12: max_run_minutes is 30. The owner can change it.
 - 2026-12-12: The agent identity is the GitHub App `nanny-hours-agent` (App ID 6177729), installed on this repository only.
+- 2026-12-12: The protected-paths check uses the `pull_request` trigger, because GitHub blocks `pull_request_target` on public repositories by default. The check reads only API facts, and the agent cannot change workflow files.
