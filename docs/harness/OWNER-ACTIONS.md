@@ -31,6 +31,18 @@ Step 1 is complete when the script exits with code 0.
   Administration, Secrets, Variables, Checks, Commit statuses, Issues.
 - Write the agent login into `agent_github_login` in `.harness/config.json`.
 
+### B2. After the App exists (App ID 6177729, created 2026-12-12)
+
+1. App settings > Private keys > Generate a private key. Keep the `.pem`
+   file outside the repository. Do not send it to a chat.
+2. App settings > Install App > CallMeSteve > Only select repositories >
+   `nanny-hours`.
+3. Give the key to the agent sandbox only (for example, a file that only
+   the sandbox container mounts). The agent makes a short-life
+   installation token from it for each run.
+4. Run `.harness/scripts/verify-lockdown.sh`. It checks the App
+   permissions and that the App is installed on this repository only.
+
 ## C. Sandbox (rule S2)
 
 - The agent runs in a container or virtual machine with no access to your
