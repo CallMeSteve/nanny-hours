@@ -50,7 +50,7 @@ Settings > Branches > Add branch protection rule > Branch name `main`:
   - Require review from Code Owners: on.
 - Require status checks to pass before merging: on.
   - Require branches to be up to date before merging: on.
-  - Required checks: `protected-paths`, `privacy-scan`.
+  - Required checks: `protected-paths`, `privacy-scan`, `ci`.
     (A check appears in the list after it ran one time.)
 - Do not allow bypassing the above settings (applies to admins): on.
 - Allow force pushes: off. Allow deletions: off.

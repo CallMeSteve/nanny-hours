@@ -32,11 +32,11 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          OWNER_ID: "8635072"
+          OWNER_ID: '8635072'
         run: |
           set -euo pipefail
           # Keep this list the same as .github/CODEOWNERS.
-          PROTECTED='^(\.github/|CODEOWNERS$|\.harness/|DECISIONS\.md$|scripts/|package\.json$|package-lock\.json$|tsconfig[^/]*\.json$|eslint\.config\.|\.prettierrc|\.prettierignore$|vitest\.config\.|stryker\.config\.|\.gitleaks\.toml$)'
+          PROTECTED='^(\.github/|CODEOWNERS$|\.harness/|DECISIONS\.md$|scripts/|package\.json$|package-lock\.json$|tsconfig[^/]*\.json$|eslint\.config\.|\.prettierrc|\.prettierignore$|vitest\.config\.|stryker\.config\.|\.gitleaks\.toml$|tests/setup\.ts$)'
 
           files=""
           page=1

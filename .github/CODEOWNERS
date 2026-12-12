@@ -17,3 +17,4 @@
 /vitest.config.*         @CallMeSteve
 /stryker.config.*        @CallMeSteve
 /.gitleaks.toml          @CallMeSteve
+/tests/setup.ts          @CallMeSteve
