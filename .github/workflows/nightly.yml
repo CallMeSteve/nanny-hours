@@ -1,0 +1,67 @@
+# Rule M8: nightly check of main. Merges by the workflow token start no
+# push workflows, so this run is the check of main after merges. On a
+# failure it opens one main-red issue. While it is open, the merge gate
+# refuses every PR except a verified revert. On a pass it closes it.
+name: nightly
+
+on:
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: V1 checks and H1 self-test on main
+        id: checks
+        run: |
+          set -uo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund || { echo "failed=npm ci" >> "$GITHUB_OUTPUT"; exit 0; }
+          failed=""
+          for c in format_check lint typecheck test mutation_test; do
+            cmd=$(jq -r ".commands.$c" .harness/config.json)
+            bash -c "$cmd" || failed="$failed $c"
+          done
+          bash .harness/core/self-test/run.sh || failed="$failed self-test"
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+      - name: Open or close the main-red issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ steps.checks.outputs.failed }}
+          SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=main-red&state=open" \
+            --jq '[.[] | select(.user.login == "github-actions[bot]") | .number] | first // empty')
+          if [ -n "$FAILED" ]; then
+            echo "::error::M8: main is red:$FAILED"
+            if [ -z "$open" ]; then
+              gh api "repos/$GITHUB_REPOSITORY/labels" -f name=main-red -f color=b60205 >/dev/null 2>&1 || true
+              gh api "repos/$GITHUB_REPOSITORY/issues" -f title="main is red" \
+                -f body="The nightly check failed on $SHA:$FAILED. Run: $RUN_URL. The merge gate refuses every PR except a verified revert (M8). The agent reverts the most recent merge, up to 3 reverts." \
+                -f 'labels[]=main-red' >/dev/null
+            fi
+            exit 1
+          fi
+          if [ -n "$open" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$open" -f state=closed >/dev/null
+            echo "M8: main passes. Closed main-red issue #$open."
+          fi
