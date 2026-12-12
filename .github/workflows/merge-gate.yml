@@ -16,6 +16,9 @@ on:
       dry_run:
         description: 'Report decisions only (1) or act (0)'
         default: '1'
+      rehearsal:
+        description: 'Rehearsal (1): treat AUTO_MERGE as on and force a dry run'
+        default: '0'
 
 permissions:
   contents: write # L1: decision records on the harness-ledger branch only
@@ -43,10 +46,10 @@ jobs:
       - name: Decide and act
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          AUTO_MERGE: ${{ vars.AUTO_MERGE }}
+          AUTO_MERGE: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearsal == '1' && 'on' || vars.AUTO_MERGE }}
           RULE_CHANGES: ${{ vars.RULE_CHANGES }}
           PR_NUMBERS: ${{ github.event_name == 'workflow_run' && join(github.event.workflow_run.pull_requests.*.number, ' ') || '' }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || '0' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && (inputs.rehearsal == '1' && '1' || inputs.dry_run) || '0' }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
