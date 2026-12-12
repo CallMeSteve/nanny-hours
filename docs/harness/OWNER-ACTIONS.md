@@ -1,7 +1,7 @@
 # Build step 1: owner actions
 
 Spec v0.3.1, Part 3 and Part 5 step 1. Only the owner can do these actions.
-After each action, run `.harness/scripts/verify-lockdown.sh` on your PC.
+After each action, run `.harness/core/scripts/verify-lockdown.sh` on your PC.
 Step 1 is complete when the script exits with code 0.
 
 ## A. Repository visibility (rule S3)
@@ -40,7 +40,7 @@ Step 1 is complete when the script exits with code 0.
 3. Give the key to the agent sandbox only (for example, a file that only
    the sandbox container mounts). The agent makes a short-life
    installation token from it for each run.
-4. Run `.harness/scripts/verify-lockdown.sh`. It checks the App
+4. Run `.harness/core/scripts/verify-lockdown.sh`. It checks the App
    permissions and that the App is installed on this repository only.
 
 ## C. Sandbox (rule S2)

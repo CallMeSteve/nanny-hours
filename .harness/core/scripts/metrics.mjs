@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rule V3: collect the ratchet values from the reports of one checkout.
-// Usage: node scripts/metrics.mjs <repo-dir> <config.json>
+// Usage: node .harness/core/scripts/metrics.mjs <repo-dir> <config.json>
 // Prints JSON: { tests, lines, branches, mutation }.
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

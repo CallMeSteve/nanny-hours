@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Local runner. Runs the config gate (C0) and then each configured check.
 // It stops the whole run after limits.max_run_minutes (rule S2).
-// Usage: node scripts/local-run.mjs
+// Usage: node .harness/core/scripts/local-run.mjs
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
@@ -11,7 +11,7 @@ const run = (cmd) =>
     child.on('exit', (code, signal) => resolve(code ?? (signal ? 1 : 0)));
   });
 
-const gate = await run('node scripts/check-config.mjs .harness/config.json');
+const gate = await run('node .harness/core/scripts/check-config.mjs .harness/config.json');
 if (gate !== 0) process.exit(gate);
 
 const cfg = JSON.parse(readFileSync('.harness/config.json', 'utf8'));

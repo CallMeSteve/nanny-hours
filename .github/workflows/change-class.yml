@@ -1,0 +1,68 @@
+# Rule M3: change class of each PR (product, tighten, loosen, revert, core).
+# The script and the policy come from main (directory judge/). This job
+# checks out no PR code and runs no PR text. It reads facts from the API.
+# It replaces the old protected-paths check (owner approval on the head).
+name: change-class
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: change-class-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  change-class:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the judge from main
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: judge
+          sparse-checkout: .harness
+          persist-credentials: false
+      - name: Check out the PR judge (bootstrap only)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: work
+          sparse-checkout: .harness
+          persist-credentials: false
+      - name: Collect facts and classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          J=judge
+          if [ ! -f judge/.harness/core/scripts/change-class.mjs ]; then
+            echo "::warning::Bootstrap: main has no change-class script. This run uses the PR script."
+            J=work
+          fi
+          echo '[]' > files.json
+          page=1
+          while :; do
+            gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" \
+              --jq '[.[] | {filename, status, additions, deletions, previous_filename}]' > batch.json
+            [ "$(jq length batch.json)" -eq 0 ] && break
+            jq -s 'add' files.json batch.json > merged.json && mv merged.json files.json
+            page=$((page + 1))
+          done
+          jq -n --slurpfile files files.json \
+            --slurpfile base judge/.harness/config.json \
+            --slurpfile head work/.harness/config.json \
+            --arg author "$AUTHOR_ID" --arg branch "$BRANCH" \
+            --arg owner "$(jq -r .owner_github_user_id "$J/.harness/config.json")" \
+            '{files: $files[0], base_config: $base[0], head_config: $head[0],
+              author_id: $author, owner_id: $owner, head_branch: $branch}' > facts.json
+          node "$J/.harness/core/scripts/change-class.mjs" "$J/.harness/core/policy.json" facts.json | tee -a "$GITHUB_STEP_SUMMARY"

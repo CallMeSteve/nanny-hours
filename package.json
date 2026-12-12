@@ -15,8 +15,8 @@
     "test": "vitest run",
     "test:invariants": "vitest run tests/invariants",
     "mutation": "stryker run",
-    "harness:config": "node scripts/check-config.mjs",
-    "harness:local": "node scripts/local-run.mjs"
+    "harness:config": "node .harness/core/scripts/check-config.mjs",
+    "harness:local": "node .harness/core/scripts/local-run.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

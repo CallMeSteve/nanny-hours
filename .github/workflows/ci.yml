@@ -40,14 +40,13 @@ jobs:
           path: judge
           ref: ${{ env.BASE }}
           sparse-checkout: |
-            scripts
             .harness
           persist-credentials: false
 
       - name: Select the judge
         run: |
           set -euo pipefail
-          if [ -f judge/scripts/check-config.mjs ] && [ -f judge/.harness/config.json ]; then
+          if [ -f judge/.harness/core/scripts/check-config.mjs ] && [ -f judge/.harness/config.json ]; then
             echo "JUDGE=$GITHUB_WORKSPACE/judge" >> "$GITHUB_ENV"
           else
             # Bootstrap only: main has no harness scripts yet.
@@ -57,8 +56,8 @@ jobs:
 
       - name: C0 config gate (main and PR)
         run: |
-          node "$JUDGE/scripts/check-config.mjs" "$JUDGE/.harness/config.json"
-          node "$JUDGE/scripts/check-config.mjs" work/.harness/config.json
+          node "$JUDGE/.harness/core/scripts/check-config.mjs" "$JUDGE/.harness/config.json"
+          node "$JUDGE/.harness/core/scripts/check-config.mjs" work/.harness/config.json
 
       - uses: actions/setup-node@v5
         with:
@@ -109,7 +108,7 @@ jobs:
             fi
             exit "$second"
           fi
-          node "$JUDGE/scripts/test-count.mjs" work/reports/tests.json
+          node "$JUDGE/.harness/core/scripts/test-count.mjs" work/reports/tests.json
 
       - name: Mutation test, no network
         run: |
@@ -132,7 +131,6 @@ jobs:
           path: judge
           ref: ${{ github.event.pull_request.base.sha }}
           sparse-checkout: |
-            scripts
             .harness
           persist-credentials: false
       - name: V6 PR size
@@ -142,18 +140,18 @@ jobs:
         run: |
           set -euo pipefail
           J=judge
-          if [ ! -f judge/scripts/pr-size.mjs ]; then
+          if [ ! -f judge/.harness/core/scripts/pr-size.mjs ]; then
             echo "::warning::Bootstrap: main has no harness scripts. This run uses the scripts of the PR."
             J=work
           fi
-          node "$J/scripts/pr-size.mjs" "$J/.harness/config.json" "$BASE" "$HEAD" work
+          node "$J/.harness/core/scripts/pr-size.mjs" "$J/.harness/config.json" "$BASE" "$HEAD" work
       - name: L1 a PR must not touch the ledger path
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          J=judge; [ -f judge/scripts/ledger-guard.mjs ] || J=work
-          node "$J/scripts/ledger-guard.mjs" "$BASE" "$HEAD" work
+          J=judge; [ -f judge/.harness/core/scripts/ledger-guard.mjs ] || J=work
+          node "$J/.harness/core/scripts/ledger-guard.mjs" "$BASE" "$HEAD" work
 
   # V5: open a flake issue. This job runs no PR code. It writes only
   # fixed text with the commit SHA and the run ID.
