@@ -29,7 +29,7 @@ if bp=$(gh api "repos/$REPO/branches/main/protection" 2>/dev/null); then
     && pass "branch delete is blocked" || fail "branch delete is allowed"
   jq -e '.required_status_checks.contexts | index("protected-paths")' <<<"$bp" >/dev/null \
     && pass "check protected-paths is required" || fail "check protected-paths is not required"
-  for c in privacy-scan ci; do
+  for c in privacy-scan ci pr-size; do
     jq -e --arg c "$c" '.required_status_checks.contexts | index($c)' <<<"$bp" >/dev/null \
       && pass "check $c is required" || fail "check $c is not required"
   done
