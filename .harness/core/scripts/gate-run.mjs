@@ -213,6 +213,24 @@ async function gate(pr) {
       method: 'POST',
       body: JSON.stringify({ context: 'merge-gate', state: STATE[d.decision], description }),
     });
+    const record = {
+      pr_number: pr.number,
+      head_sha: pr.head.sha,
+      change_class: f.class.class,
+      decision: d.decision,
+      reason: d.reason,
+      m4_verdict: f.statuses.find((x) => x.context === 'rule-review')?.description ?? null,
+      timestamp: now.toISOString(),
+    };
+    const path = `.harness/runs/gate-${pr.number}-${pr.head.sha.slice(0, 7)}-${now.getTime()}.json`;
+    await api(`/repos/${REPO}/contents/${path}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        message: `ledger: gate PR #${pr.number} ${d.decision}`,
+        branch: 'harness-ledger',
+        content: Buffer.from(`${JSON.stringify(record, null, 2)}\n`).toString('base64'),
+      }),
+    }).catch((e) => console.error(`::warning::L1 ledger record not written: ${e.message}`));
     if (d.decision === 'refused') {
       const body = `Merge gate (M2) refused this PR.\n\n- Reason code: \`${d.reason}\`\n- Detail: ${String(d.detail).replace(/[`@]/g, '')}\n- Head: ${pr.head.sha}`;
       await api(`/repos/${REPO}/issues/${pr.number}/comments`, {

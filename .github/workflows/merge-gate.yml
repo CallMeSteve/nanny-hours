@@ -18,7 +18,7 @@ on:
         default: '1'
 
 permissions:
-  contents: read
+  contents: write # L1: decision records on the harness-ledger branch only
   pull-requests: write
   issues: write
   statuses: write
