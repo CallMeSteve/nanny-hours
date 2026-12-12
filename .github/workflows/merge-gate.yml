@@ -1,0 +1,53 @@
+# Rule M2: merge gate. It runs from main only (workflow_run, schedule,
+# manual run), checks out no PR code, and runs no PR text. It reports the
+# required merge-gate status and turns GitHub auto-merge on or off.
+# The agent never merges and never turns on auto-merge (M1).
+# The hourly run ends the loosen waiting period (M5) and re-checks holds.
+name: merge-gate
+
+on:
+  workflow_run:
+    workflows: [ci, privacy-scan, test-integrity, ratchets, self-test, change-class, retry-cap]
+    types: [completed]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Report decisions only (1) or act (0)'
+        default: '1'
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  statuses: write
+  checks: read
+
+concurrency:
+  group: merge-gate
+  cancel-in-progress: false
+
+jobs:
+  merge-gate:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out main (judge only)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide and act
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          AUTO_MERGE: ${{ vars.AUTO_MERGE }}
+          RULE_CHANGES: ${{ vars.RULE_CHANGES }}
+          PR_NUMBERS: ${{ github.event_name == 'workflow_run' && join(github.event.workflow_run.pull_requests.*.number, ' ') || '' }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || '0' }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git remote set-url origin "https://github.com/$GITHUB_REPOSITORY.git"
+          node .harness/core/scripts/gate-run.mjs
