@@ -22,4 +22,4 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Planted violation suite
-        run: bash .harness/self-test/run.sh
+        run: bash .harness/core/self-test/run.sh

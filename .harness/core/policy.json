@@ -1,0 +1,43 @@
+{
+  "core_policy_version": "0.3.1-automerge-v2",
+  "merge_method": "squash",
+  "max_auto_merges_per_day": 5,
+  "loosen_wait_hours": 24,
+  "max_loosen_merges_per_week": 2,
+  "rule_reviewer_model": "Gemini CLI on the owner's PC (signed-in session, no API key)",
+  "rule_reviewer_login": "",
+  "core_paths": [".github/", ".harness/core/"],
+  "rule_paths": [
+    ".harness/config.json",
+    ".harness/invariants.md",
+    "DECISIONS.md",
+    "tests/",
+    "fixtures/",
+    "eslint.config.js",
+    "tsconfig.json",
+    "vitest.config.ts",
+    "stryker.config.json",
+    ".prettierrc.json",
+    ".prettierignore",
+    ".gitignore",
+    "package.json",
+    "package-lock.json"
+  ],
+  "tighten_directions": {
+    "limits.max_pr_lines": "down",
+    "limits.reviewer_line_trigger": "down",
+    "limits.max_red_ci_runs": "down",
+    "limits.max_run_minutes": "down"
+  },
+  "required_checks": [
+    "ci",
+    "pr-size",
+    "privacy-scan",
+    "test-integrity",
+    "ratchets",
+    "regression-proof",
+    "self-test",
+    "change-class"
+  ],
+  "required_statuses": ["retry-cap"]
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rule V6: a PR with more than max_pr_lines changed lines fails.
 // Lock files do not count.
-// Usage: node scripts/pr-size.mjs <config.json> <base-sha> <head-sha> [repo-dir]
+// Usage: node .harness/core/scripts/pr-size.mjs <config.json> <base-sha> <head-sha> [repo-dir]
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 

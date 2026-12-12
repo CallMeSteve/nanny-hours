@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rule V1: zero discovered tests is a failure.
 // Reads the Vitest JSON report and prints the test count.
-// Usage: node scripts/test-count.mjs <vitest-report.json>
+// Usage: node .harness/core/scripts/test-count.mjs <vitest-report.json>
 import { readFileSync } from 'node:fs';
 
 const path = process.argv[2];

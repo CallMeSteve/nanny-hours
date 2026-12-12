@@ -4,7 +4,7 @@
 // task/<id>-*, from this repository, after the latest retry-reset label
 // that the owner applied on issue <id>. A cancelled run counts as red.
 // A flaky run (its flake-report job succeeded) does not count.
-// Usage: node scripts/retry-cap.mjs <config.json> <owner/repo> <branch> [--offline <data.json>]
+// Usage: node .harness/core/scripts/retry-cap.mjs <config.json> <owner/repo> <branch> [--offline <data.json>]
 //   Offline data (for the self-test): { events: [...], runs: [...], jobs: { <run_id>: [...] } }
 // Env: GITHUB_TOKEN. Prints JSON: { task, count, max, capped, reset_at }.
 import { readFileSync } from 'node:fs';

@@ -3,4 +3,4 @@ coverage/
 reports/
 .stryker-tmp/
 package-lock.json
-.harness/self-test/cases/
+.harness/core/self-test/cases/

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rule V3: test count, line and branch coverage, and mutation score on
 // pure logic must not decrease relative to main.
-// Usage: node scripts/ratchet.mjs <base-metrics.json> <head-metrics.json>
+// Usage: node .harness/core/scripts/ratchet.mjs <base-metrics.json> <head-metrics.json>
 import { readFileSync } from 'node:fs';
 
 const [basePath, headPath] = process.argv.slice(2);

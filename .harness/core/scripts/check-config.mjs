@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Rule C0: stop with a non-zero exit code if the harness config is
 // missing or a required field is empty.
-// Usage: node scripts/check-config.mjs [path/to/config.json]
+// Usage: node .harness/core/scripts/check-config.mjs [path/to/config.json]
 import { readFileSync } from 'node:fs';
 
 const path = process.argv[2] ?? '.harness/config.json';

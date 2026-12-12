@@ -22,7 +22,7 @@ export default tseslint.config(
       'coverage/',
       'reports/',
       '.stryker-tmp/',
-      '.harness/self-test/cases/',
+      '.harness/core/self-test/cases/',
     ],
   },
   js.configs.recommended,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rule L1: a PR that touches .harness/runs/ fails.
-// Usage: node scripts/ledger-guard.mjs <base-sha> <head-sha> [repo-dir]
+// Usage: node .harness/core/scripts/ledger-guard.mjs <base-sha> <head-sha> [repo-dir]
 import { execFileSync } from 'node:child_process';
 
 const [base, head, dir = '.'] = process.argv.slice(2);

@@ -31,14 +31,14 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: judge
-          sparse-checkout: scripts
+          sparse-checkout: .harness
           persist-credentials: false
       - name: Check out the PR script (bootstrap only)
         uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: work
-          sparse-checkout: scripts
+          sparse-checkout: .harness
           persist-credentials: false
       - name: Check protected paths and owner approval
         env:
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           J=judge
-          if [ ! -f judge/scripts/protected-paths.mjs ]; then
+          if [ ! -f judge/.harness/core/scripts/protected-paths.mjs ]; then
             echo "::warning::Bootstrap: main has no protected-paths script. This run uses the PR script."
             J=work
           fi
@@ -64,4 +64,4 @@ jobs:
             page=$((page + 1))
           done
           gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" > reviews.json
-          node "$J/scripts/protected-paths.mjs" files.txt reviews.json "$HEAD_SHA" "$OWNER_ID"
+          node "$J/.harness/core/scripts/protected-paths.mjs" files.txt reviews.json "$HEAD_SHA" "$OWNER_ID"

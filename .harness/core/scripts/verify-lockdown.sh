@@ -2,7 +2,7 @@
 # Build step 1 check (rules S1, S3, S4).
 # Run it with the GitHub CLI signed in. Each FAIL line names one gap.
 # Exit code 0 = all checks pass. Exit code 1 = one or more checks fail.
-# Usage: .harness/scripts/verify-lockdown.sh [owner/repo] [agent-login]
+# Usage: .harness/core/scripts/verify-lockdown.sh [owner/repo] [agent-login]
 set -uo pipefail
 
 REPO="${1:-CallMeSteve/nanny-hours}"

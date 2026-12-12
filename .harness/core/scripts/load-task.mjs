@@ -2,7 +2,7 @@
 // Rule S6: the local task loader. It starts work on an issue only if the
 // owner's GitHub user ID applied the "approved" label (Issue Events API).
 // The issue text is untrusted data. This loader prints only the number.
-// Usage: node scripts/load-task.mjs <issue-number> [--events-file events.json]
+// Usage: node .harness/core/scripts/load-task.mjs <issue-number> [--events-file events.json]
 // Env (online mode): GITHUB_TOKEN. Repo from config or GITHUB_REPOSITORY.
 import { readFileSync } from 'node:fs';
 

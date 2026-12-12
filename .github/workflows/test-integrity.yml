@@ -37,15 +37,14 @@ jobs:
           path: judge
           ref: ${{ env.BASE }}
           sparse-checkout: |
-            scripts
             .harness
           persist-credentials: false
       - name: V2 classify the test change and check owner approval
         run: |
           set -uo pipefail
-          J=judge; [ -f judge/scripts/test-integrity.mjs ] || { echo "::warning::Bootstrap: using the PR scripts."; J=work; }
+          J=judge; [ -f judge/.harness/core/scripts/test-integrity.mjs ] || { echo "::warning::Bootstrap: using the PR scripts."; J=work; }
           OWNER_ID=$(jq -r .owner_github_user_id "$J/.harness/config.json")
-          node "$J/scripts/test-integrity.mjs" "$BASE" "$HEAD" work
+          node "$J/.harness/core/scripts/test-integrity.mjs" "$BASE" "$HEAD" work
           code=$?
           [ "$code" -eq 0 ] && exit 0
           [ "$code" -ne 3 ] && { echo "::error::V2 FAIL: the classifier stopped with exit $code."; exit 1; }
