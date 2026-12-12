@@ -1,0 +1,9 @@
+{
+  "pr_number": 9,
+  "head_sha": "3403bfdd215280b40b4879d83183c5d3e01826db",
+  "change_class": "tighten",
+  "decision": "refused",
+  "reason": "auto-merge-off",
+  "m4_verdict": null,
+  "timestamp": "2026-12-12T21:24:26.821Z"
+}
