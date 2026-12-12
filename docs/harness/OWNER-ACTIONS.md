@@ -51,7 +51,7 @@ Settings > Branches > Add branch protection rule > Branch name `main`:
 - Require status checks to pass before merging: on.
   - Require branches to be up to date before merging: on.
   - Required checks: `protected-paths`, `privacy-scan`, `ci`, `pr-size`,
-    `test-integrity`, `ratchets`, `regression-proof`, `retry-cap`.
+    `test-integrity`, `ratchets`, `regression-proof`, `retry-cap`, `self-test`.
     (A check appears in the list after it ran one time.)
 - Do not allow bypassing the above settings (applies to admins): on.
 - Allow force pushes: off. Allow deletions: off.

@@ -1,0 +1,3 @@
+[
+  { "event": "labeled", "label": { "name": "approved" }, "actor": { "id": 1, "login": "someone-else" } }
+]

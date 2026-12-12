@@ -4,11 +4,13 @@
 // task/<id>-*, from this repository, after the latest retry-reset label
 // that the owner applied on issue <id>. A cancelled run counts as red.
 // A flaky run (its flake-report job succeeded) does not count.
-// Usage: node scripts/retry-cap.mjs <config.json> <owner/repo> <branch>
+// Usage: node scripts/retry-cap.mjs <config.json> <owner/repo> <branch> [--offline <data.json>]
+//   Offline data (for the self-test): { events: [...], runs: [...], jobs: { <run_id>: [...] } }
 // Env: GITHUB_TOKEN. Prints JSON: { task, count, max, capped, reset_at }.
 import { readFileSync } from 'node:fs';
 
-const [configPath, repo, branch] = process.argv.slice(2);
+const [configPath, repo, branch, flag, offlinePath] = process.argv.slice(2);
+const offline = flag === '--offline' ? JSON.parse(readFileSync(offlinePath, 'utf8')) : null;
 const cfg = JSON.parse(readFileSync(configPath, 'utf8'));
 const token = process.env.GITHUB_TOKEN;
 
@@ -49,16 +51,15 @@ if (!m) {
 const task = m[1];
 const ownerId = Number(cfg.owner_github_user_id);
 
-const events = await pages(`repos/${repo}/issues/${task}/events`);
+const events = offline ? offline.events : await pages(`repos/${repo}/issues/${task}/events`);
 const resets = events.filter(
   (e) => e.event === 'labeled' && e.label?.name === 'retry-reset' && e.actor?.id === ownerId,
 );
 const resetAt = resets.length ? resets[resets.length - 1].created_at : null;
 
-const runs = await pages(
-  `repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request`,
-  'workflow_runs',
-);
+const runs = offline
+  ? offline.runs
+  : await pages(`repos/${repo}/actions/workflows/ci.yml/runs?event=pull_request`, 'workflow_runs');
 let count = 0;
 for (const r of runs) {
   if (!new RegExp(`^task/${task}-`).test(r.head_branch ?? '')) continue;
@@ -66,7 +67,9 @@ for (const r of runs) {
   if (r.status !== 'completed') continue;
   if (resetAt && r.created_at <= resetAt) continue;
   if (r.conclusion === 'success') continue;
-  const jobs = await pages(`repos/${repo}/actions/runs/${r.id}/jobs`, 'jobs');
+  const jobs = offline
+    ? (offline.jobs[r.id] ?? [])
+    : await pages(`repos/${repo}/actions/runs/${r.id}/jobs`, 'jobs');
   if (jobs.some((j) => j.name === 'flake-report' && j.conclusion === 'success')) continue;
   count += 1;
 }

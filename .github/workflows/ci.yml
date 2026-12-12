@@ -152,11 +152,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          if git -C work diff --name-only "$BASE...$HEAD" | grep -q '^\.harness/runs/'; then
-            echo "::error::L1 FAIL: the PR changes .harness/runs/. Only the ledger job writes there."
-            exit 1
-          fi
-          echo "L1 PASS: the PR does not touch .harness/runs/."
+          J=judge; [ -f judge/scripts/ledger-guard.mjs ] || J=work
+          node "$J/scripts/ledger-guard.mjs" "$BASE" "$HEAD" work
 
   # V5: open a flake issue. This job runs no PR code. It writes only
   # fixed text with the commit SHA and the run ID.

@@ -26,6 +26,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Check out the judge script from main
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: judge
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Check out the PR script (bootstrap only)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: work
+          sparse-checkout: scripts
+          persist-credentials: false
       - name: Check protected paths and owner approval
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,34 +49,19 @@ jobs:
           OWNER_ID: '8635072'
         run: |
           set -euo pipefail
-          # Keep this list the same as .github/CODEOWNERS.
-          PROTECTED='^(\.github/|CODEOWNERS$|\.harness/|DECISIONS\.md$|scripts/|package\.json$|package-lock\.json$|tsconfig[^/]*\.json$|eslint\.config\.|\.prettierrc|\.prettierignore$|vitest\.config\.|stryker\.config\.|\.gitleaks\.toml$|tests/setup\.ts$)'
-
-          files=""
+          J=judge
+          if [ ! -f judge/scripts/protected-paths.mjs ]; then
+            echo "::warning::Bootstrap: main has no protected-paths script. This run uses the PR script."
+            J=work
+          fi
+          : > files.txt
           page=1
           while :; do
             batch=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100&page=$page" \
               --jq '.[] | .filename, (.previous_filename // empty)')
             [ -z "$batch" ] && break
-            files="$files"$'\n'"$batch"
+            printf '%s\n' "$batch" >> files.txt
             page=$((page + 1))
           done
-
-          hits=$(printf '%s\n' "$files" | grep -E "$PROTECTED" | sort -u || true)
-          if [ -z "$hits" ]; then
-            echo "::notice::PASS: the PR changes no protected path."
-            exit 0
-          fi
-          echo "The PR changes these protected paths:"
-          printf '  %s\n' $hits
-
-          # The latest review by the owner must be APPROVED on the head commit.
-          state=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --jq \
-            "[.[] | select(.user.id == $OWNER_ID and .state != \"COMMENTED\")] | last | (.state // \"NONE\") + \" \" + (.commit_id // \"\")")
-          echo "Latest owner review: $state"
-          if [ "$state" = "APPROVED $HEAD_SHA" ]; then
-            echo "::notice::PASS: the owner approved the head commit $HEAD_SHA."
-            exit 0
-          fi
-          echo "::error::FAIL: protected paths changed ($(echo $hits | tr '\n' ' ')) and the owner (user ID $OWNER_ID) has not approved head commit $HEAD_SHA."
-          exit 1
+          gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" > reviews.json
+          node "$J/scripts/protected-paths.mjs" files.txt reviews.json "$HEAD_SHA" "$OWNER_ID"
