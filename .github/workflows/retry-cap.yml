@@ -1,0 +1,57 @@
+# Rule L2: computed retry cap. Runs from main after each ci run.
+# It checks out no PR code and passes no agent text into a shell command.
+# It sets the commit status "retry-cap" on the PR head commit.
+name: retry-cap
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  statuses: write
+  issues: write
+
+concurrency:
+  group: retry-cap-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+jobs:
+  retry-cap:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: |
+            scripts
+            .harness
+          persist-credentials: false
+      - name: Compute the retry count and set the status
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          out=$(node scripts/retry-cap.mjs .harness/config.json "$GITHUB_REPOSITORY" "$BRANCH")
+          echo "$out"
+          task=$(jq -r .task <<<"$out")
+          count=$(jq -r .count <<<"$out")
+          max=$(jq -r .max <<<"$out")
+          if [ "$(jq -r .capped <<<"$out")" = "true" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=failure -f context=retry-cap \
+              -f description="Retry cap reached: $count of $max red CI runs for task $task"
+            marker="retry-cap-blocker-$count"
+            if ! gh api "repos/$GITHUB_REPOSITORY/issues/$task/comments?per_page=100" --jq '.[].body' | grep -q "$marker"; then
+              gh api "repos/$GITHUB_REPOSITORY/issues/$task/comments" -f body="Blocker (rule L2): task $task has $count red CI runs; the cap is $max. The branch stays as evidence. The owner can apply the retry-reset label. <!-- $marker -->"
+            fi
+            exit 1
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=retry-cap \
+            -f description="Red CI runs for this task: $count of $max"

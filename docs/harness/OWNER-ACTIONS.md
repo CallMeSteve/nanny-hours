@@ -50,10 +50,19 @@ Settings > Branches > Add branch protection rule > Branch name `main`:
   - Require review from Code Owners: on.
 - Require status checks to pass before merging: on.
   - Require branches to be up to date before merging: on.
-  - Required checks: `protected-paths`, `privacy-scan`, `ci`, `pr-size`.
+  - Required checks: `protected-paths`, `privacy-scan`, `ci`, `pr-size`,
+    `test-integrity`, `ratchets`, `regression-proof`, `retry-cap`.
     (A check appears in the list after it ran one time.)
 - Do not allow bypassing the above settings (applies to admins): on.
 - Allow force pushes: off. Allow deletions: off.
+
+## D2. Protection for the ledger branch (rule L1, decided in build step 4)
+
+The ledger job creates the branch `harness-ledger` after the first PR CI run.
+Then add a branch protection rule for `harness-ledger`:
+
+- Allow force pushes: off. Allow deletions: off.
+- Do not require a pull request or status checks on this branch.
 
 ## E. Secrets (rule S4)
 
