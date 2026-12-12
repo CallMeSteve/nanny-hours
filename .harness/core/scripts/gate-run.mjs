@@ -124,8 +124,14 @@ async function facts(pr) {
   const closed = await api(
     `/repos/${REPO}/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100`,
   );
+  // M9 counts automatic merges only: merged PRs by the agent. Owner setup merges do not count.
   const since = (h) =>
-    closed.filter((p) => p.merged_at && now - Date.parse(p.merged_at) < h * 3600e3);
+    closed.filter(
+      (p) =>
+        p.merged_at &&
+        p.user?.login === config.agent_github_login &&
+        now - Date.parse(p.merged_at) < h * 3600e3,
+    );
   let loosen7 = 0;
   for (const p of since(24 * 7)) {
     const ev = await events(p.number);
